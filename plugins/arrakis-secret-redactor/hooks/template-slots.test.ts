@@ -35,6 +35,14 @@ const FORMS = [
   `${DOLLAR}(cat /run/x) <S>`,
   `${DOLLAR}(echo -<S>)`,
   `${DOLLAR}(echo --<S>)`,
+  `${DOLLAR}(<S>)`,
+  `${DOLLAR}(echo a/<S>)`,
+  `${DOLLAR}(printf -x <S>/x)`,
+  `${DOLLAR}{PROTO}//admin:<S>@db/app`,
+  `{{ .Values.scheme }}//admin:<S>@db`,
+  `${DOLLAR}(cat /run/p)//u:<S>@h`,
+  `${DOLLAR}{A}/${DOLLAR}{B}<S>`,
+  `${DOLLAR}{A}/:<S>`,
 ]
 
 const quote = (value: string): string => (value.includes('"') ? `'${value}'` : `"${value}"`)

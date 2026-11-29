@@ -109,13 +109,12 @@ const CONCATENATED = /^\s+(?:\+|\.\.?|\|\|)\s|\s(?:\+|\.\.?|\|\|)\s+$/
 const SHELL_DEFAULT = /^(\$\{[A-Za-z_][A-Za-z0-9_]*:?([-=?+]))([^}]*)\}$/
 // After `:?` comes an error message, not a default.
 const SHELL_NOT_DEFAULT = /\$\{[A-Za-z_][A-Za-z0-9_]*:$/
-// A template fills the value in later, and each piece holds only a name or a path: `"${{ secrets.X }}"`, `"{{ .Values.x }}"`, `"${env:X}"`, `"${ssm:/app/x}"`, `"${local.slug}/app"`, `"$(cat /run/secrets/x)"`. A command counts only when its arguments are paths, variables or flags made of lowercase letters.
-const TEMPLATE_PIECE = /\$\{\{\s*(?:secrets|vars|env|inputs|matrix|needs|steps|github|jobs|runner)(?:\.[\w-]+)+\s*\}\}|\{\{\s*(?:\.[\w-]+)+\s*\}\}|\$\([\w.-]+(?:\s+(?:[\w.-]*\/[\w./-]*|\$\w+|--?[a-z][a-z-]*))*\)|\$\{[A-Za-z_][\w.]*\}|\$\{[a-z]+:[\w./-]+\}/g
+// A template fills the value in later, and each piece holds only a name or a path: `"${{ secrets.X }}"`, `"{{ .Values.x }}"`, `"${env:X}"`, `"${ssm:/app/x}"`, `"${local.slug}/app"`, `"$(cat /run/secrets/x)"`. A shell substitution counts only for `cat` with one static absolute file path.
+const TEMPLATE_PIECE = /\$\{\{\s*(?:secrets|vars|env|inputs|matrix|needs|steps|github|jobs|runner)(?:\.[\w-]+)+\s*\}\}|\{\{\s*(?:\.[\w-]+)+\s*\}\}|\$\(cat[ \t]+(?:\/[\w.-]+)+[ \t]*\)|\$\{[A-Za-z_][\w.]*\}|\$\{[a-z]+:[\w./-]+\}/g
 const SHELL_WITH_DEFAULT = /\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=]/
-// Only a path that starts with `/` may follow the pieces.
-const TEMPLATE_LEFTOVER = /^(?:\/[\w./:@-]*)?$/
-const isTemplate = (value: string): boolean =>
-  value.search(TEMPLATE_PIECE) !== -1 && !SHELL_WITH_DEFAULT.test(value) && TEMPLATE_LEFTOVER.test(value.replace(TEMPLATE_PIECE, ''))
+// The whole value is a piece, then pieces and path parts that start with `/` and hold no `:` or `@`.
+const TEMPLATE = new RegExp(String.raw`^(?:${TEMPLATE_PIECE.source})(?:${TEMPLATE_PIECE.source}|\/[\w.-]*)*$`)
+const isTemplate = (value: string): boolean => TEMPLATE.test(value) && !SHELL_WITH_DEFAULT.test(value)
 const URL_USER = new RegExp(String.raw`:\/\/${URL_USER_NAME}:`, 'gi')
 // The authority ends at "/", whitespace, a double quote or backtick, a single quote before `,` `}` `]` or `)`, or the next "://".
 const AUTHORITY_END = /[/\s"`]|'[,}\])]|:\/\//y
@@ -186,8 +185,8 @@ function groupSpans(
 
 // dotenv reads `abc12345#prod` as `abc12345` and a comment, so the part before the "#" is hidden again later too.
 function withPartBeforeHash(text: string, span: Span): Span[] {
-  const hash = text.indexOf('#', span.start)
-  return hash > span.start && hash < span.end ? [span, { ...span, end: hash }] : [span]
+  const hash = text.slice(span.start, span.end).indexOf('#')
+  return hash > 0 ? [span, { ...span, end: span.start + hash }] : [span]
 }
 
 function wholeSpans(text: string, pattern: RegExp, kind?: string): Span[] {
