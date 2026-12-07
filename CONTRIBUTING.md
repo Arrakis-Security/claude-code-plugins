@@ -26,11 +26,15 @@ Treat everything here as public: the files, commit messages, branch names, and p
 
 Write commit subjects as `type: summary`, where the type is `feat`, `fix` or `improve`, for example `fix: Hide passwords in JDBC URLs`. Name branches the same way, as `type/short-name`. When a change needs a reference, link an issue in this repository.
 
-CI fails a pull request when its commit messages, branch name, title, body or added lines match a pattern in `.github/public-safe-patterns.txt`. A branch is public as soon as you push it, so run the check before you push:
+CI fails a pull request when its commit messages, branch name, title, body or added lines match a pattern in `.github/public-safe-patterns.txt`. Maintainers also keep a private list of patterns, one per line, outside the repo. A pull request runs its own copy of the workflow, so CI checks it against the public list only. A branch is public as soon as you push it, so run the check before you push:
 
 ```
 .github/scripts/check-public-safe.sh origin/main HEAD
 ```
+
+To use the private list on your machine, put the same lines in `.github/public-safe-patterns.local.txt` in your main checkout. In both lists, a line that starts with `#` and a space is a comment, so a pattern such as `#channel-name` still counts. Git ignores this file, and the check reads it from every worktree of the checkout. The check fails if the file is committed. In CI, a failed check names only where the text is, because the logs of a public repo are public. Run the check on your machine to see the text.
+
+CI also checks issues, and the comments and reviews on pull requests and issues, against these patterns. An issue title and body and a comment in the conversation are checked against the public and the private list when their author can push to this repository, because their check runs from `main`. Every review and comment on a line of code is checked against the public list only, because its check runs from the pull request, and the pull request can change the workflow and the script. The private list is the `PUBLIC_SAFE_EXTRA_PATTERNS` secret of the `public-safe` environment, which only `main` can use. GitHub runs this check only after the comment is posted, so edit or delete a comment that fails it. An edited comment keeps its old versions visible, so delete a version that holds internal text from the comment's edit history too.
 
 ## Work on a plugin
 

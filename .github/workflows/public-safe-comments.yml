@@ -1,0 +1,57 @@
+name: Public safe comments
+
+# Kept apart from public-safe.yml, because a job skipped by its `if:` passes a required check.
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  # Only text from people who can push is checked, so an outsider cannot test guessed words against the private list.
+  conversation:
+    if: github.event_name == 'issues' || github.event_name == 'issue_comment'
+    runs-on: ubuntu-latest
+    environment:
+      name: public-safe
+      deployment: false
+    steps:
+      # author_association can hide a member whose org membership is private, so ask for the repo permission.
+      # Only the author counts: a member's edit to an outsider's text would check the outsider's guesses.
+      - name: Check whether the author can push
+        id: access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event_name == 'issues' && github.event.issue.user.login || github.event.comment.user.login }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)
+          case $permission in admin|write) echo "check=true" ;; *) echo "check=false" ;; esac >> "$GITHUB_OUTPUT"
+      - if: steps.access.outputs.check == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check nothing internal is in the issue or the comment
+        if: steps.access.outputs.check == 'true'
+        env:
+          ISSUE_TITLE: ${{ github.event_name == 'issues' && github.event.issue.title || '' }}
+          ISSUE_BODY: ${{ github.event_name == 'issues' && github.event.issue.body || '' }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          PUBLIC_SAFE_EXTRA_PATTERNS: ${{ secrets.PUBLIC_SAFE_EXTRA_PATTERNS }}
+          PUBLIC_SAFE_REQUIRE_EXTRA: true
+        run: .github/scripts/check-public-safe.sh
+
+  # Review events run the pull request's copy of this file and the script, so this job gets no secret and checks every author.
+  review:
+    if: github.event_name == 'pull_request_review' || github.event_name == 'pull_request_review_comment'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check nothing internal is in the review
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body }}
+        run: .github/scripts/check-public-safe.sh

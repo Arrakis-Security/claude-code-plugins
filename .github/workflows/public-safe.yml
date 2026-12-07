@@ -8,6 +8,7 @@ permissions:
   contents: read
 
 jobs:
+  # The workflow and the script come from the pull request here, so this job gets only the public list.
   public-safe:
     runs-on: ubuntu-latest
     steps:
