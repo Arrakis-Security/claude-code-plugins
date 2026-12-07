@@ -30,7 +30,8 @@ jobs:
       - name: Check every commit is signed off (DCO)
         if: github.event_name == 'pull_request'
         run: |
-          missing=$(git log --format='%H %(trailers:key=Signed-off-by,valueonly,separator=%x2C)' \
+          # The merge commit from GitHub's "Update branch" has no sign-off, and the commits it brings in are already on main.
+          missing=$(git log --no-merges --format='%H %(trailers:key=Signed-off-by,valueonly,separator=%x2C)' \
             "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" | awk 'NF == 1 { print $1 }')
           if [ -n "$missing" ]; then
             echo "These commits have no Signed-off-by line. Add one with git commit -s:"

@@ -10,7 +10,7 @@ This repository uses the [Developer Certificate of Origin](https://developercert
 git commit -s -m "Detect GitLab personal access tokens"
 ```
 
-Git adds a line such as `Signed-off-by: Your Name <you@example.com>`. CI checks that every commit in a pull request has one.
+Git adds a line such as `Signed-off-by: Your Name <you@example.com>`. CI checks that every commit in a pull request has a `Signed-off-by` line, apart from merge commits.
 
 Sign your commits with a GPG (GNU Privacy Guard) or SSH key too, because `main` only accepts signed commits. GitHub explains [how to set it up](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification).
 
